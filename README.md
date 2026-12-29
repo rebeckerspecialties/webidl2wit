@@ -86,3 +86,27 @@ rejected iteration, even after some items arrived. For early exit, drop
 the stream and check the future for cleanup failure. Hosts should stop producing
 when the reader drops the stream. The error string is a diagnostic, not a
 serialized JavaScript exception.
+
+### Typed promise rejections (library)
+
+WebIDL's `Promise<T>` has no rejection type. To expose one explicitly, declare
+an enum in the input and select operations by their generated WIT names:
+
+```rust
+use webidl2wit::{webidl_to_wit_with_errors, ErrorMapping};
+
+let policy = [ErrorMapping::Promise {
+    resource: Some("directory"),
+    operation: "remove-entry",
+    error: "access-error",
+}];
+let package = webidl_to_wit_with_errors(definitions, options, &policy)?;
+```
+
+This changes `Promise<undefined>` to an async function returning
+`result<_, access-error>`; a value becomes `result<T, access-error>`.
+Use `resource: None` for singleton functions. Select a method on its declaring
+resource, not on each derived resource. Missing, duplicate, or non-async
+targets and unknown error enums are conversion errors even in skip mode.
+The host supplies the exception-to-case mapping. Promise-valued attributes,
+unselected operations, `webidl_to_wit`, and the CLI keep their existing ABI.
