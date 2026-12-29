@@ -1,0 +1,28 @@
+package webidl:my-package-idl;
+
+interface my-interface {
+  resource gamepad-button {
+    pressed: func() -> bool;
+    touched: func() -> bool;
+    value: func() -> f64;
+    snapshot: func() -> gamepad-button-snapshot;
+  }
+  enum orientation-type {
+    portrait-primary,
+    landscape-primary,
+  }
+  resource screen-orientation {
+    %type: func() -> orientation-type;
+    angle: func() -> u16;
+    snapshot: func() -> screen-orientation-snapshot;
+  }
+  record gamepad-button-snapshot {
+    value: f64,
+    pressed: bool,
+    touched: bool,
+  }
+  record screen-orientation-snapshot {
+    %type: orientation-type,
+    angle: u16,
+  }
+}

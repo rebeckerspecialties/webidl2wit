@@ -1,0 +1,12 @@
+interface GamepadButton {
+  readonly attribute boolean pressed;
+  readonly attribute boolean touched;
+  readonly attribute double value;
+};
+enum OrientationType { "portrait-primary", "landscape-primary" };
+interface ScreenOrientation {
+  readonly attribute OrientationType type;
+};
+partial interface ScreenOrientation {
+  readonly attribute unsigned short angle;
+};

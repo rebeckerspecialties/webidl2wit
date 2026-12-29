@@ -418,3 +418,67 @@ fn invalid_event_attribute_is_a_conversion_error() {
     let error = webidl2wit::webidl_to_wit(ast, Default::default()).unwrap_err();
     assert!(error.to_string().contains("player.started"), "{error}");
 }
+
+fn snapshots(path: &str, selections: &[webidl2wit::SnapshotMapping<'_>]) -> anyhow::Result<String> {
+    let input = fs::read_to_string(format!("./tests/inputs/{path}.idl"))?;
+    let mut mappings = webidl2wit::Mappings::default();
+    mappings.snapshots = selections;
+    let ast = weedle::parse(&input).unwrap();
+    Ok(webidl2wit::webidl_to_wit_with_mappings(ast, Default::default(), mappings)?.to_string())
+}
+
+#[test]
+fn scalar_snapshot_preserves_getters_and_requested_order() {
+    use webidl2wit::SnapshotMapping;
+    let wit = snapshots(
+        "snapshots",
+        &[
+            SnapshotMapping {
+                resource: "gamepad-button",
+                fields: &["value", "pressed", "touched"],
+            },
+            SnapshotMapping {
+                resource: "screen-orientation",
+                fields: &["type", "angle"],
+            },
+        ],
+    )
+    .unwrap();
+    assert_wit_parses("snapshots");
+    assert_eq!(
+        fs::read_to_string("./tests/inputs/snapshots.wit").unwrap(),
+        wit
+    );
+    assert!(!snapshots("snapshots", &[]).unwrap().contains("snapshot"));
+}
+
+#[test]
+fn reject_invalid_snapshots() {
+    use webidl2wit::SnapshotMapping;
+    for (resource, fields, reason) in [
+        ("device", &[][..], "empty snapshot"),
+        ("device", &["label", "label"], "duplicate snapshot field"),
+        ("device", &["label"], "expected scalar"),
+        ("device", &["peer"], "expected scalar"),
+        ("device", &["axes"], "expected scalar"),
+        ("device", &["enabled"], "expected readonly"),
+        ("device", &["supported"], "expected readonly"),
+        ("device", &["poll"], "expected readonly"),
+        ("device", &["absent"], "expected readonly"),
+        ("meter", &["value"], "name conflict: meter.snapshot"),
+        ("sensor", &["value"], "name conflict: sensor-snapshot"),
+    ] {
+        let err =
+            snapshots("invalid-snapshots", &[SnapshotMapping { resource, fields }]).unwrap_err();
+        assert!(
+            err.to_string().contains(reason),
+            "{resource}.{fields:?}: {err}"
+        );
+    }
+    let mapping = SnapshotMapping {
+        resource: "gamepad-button",
+        fields: &["value"],
+    };
+    let err = snapshots("snapshots", &[mapping, mapping]).unwrap_err();
+    assert!(err.to_string().contains("duplicate snapshot for"), "{err}");
+}
