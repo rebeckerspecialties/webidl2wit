@@ -1,0 +1,30 @@
+package webidl:my-package-idl;
+
+interface my-interface {
+  resource speech-recognition {
+    onresult: func() -> stream<recognition-event>;
+    onend: func() -> stream;
+    continuous: func() -> bool;
+  }
+  record recognition-event {
+    transcript: string,
+    is-final: bool,
+  }
+  resource file-system-handle {
+  }
+  record change {
+    handle: borrow<file-system-handle>,
+  }
+  resource file-observer {
+    onchange: func() -> stream<change-owned>;
+    watch: func(entry: change);
+  }
+  enum state {
+    running,
+    closed,
+  }
+  onstatechange: func() -> stream<state>;
+  record change-owned {
+    handle: file-system-handle,
+  }
+}

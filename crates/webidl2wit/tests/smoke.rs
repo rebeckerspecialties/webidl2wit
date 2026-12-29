@@ -322,3 +322,99 @@ fn rejects_missing_and_duplicate_constructors() {
         assert!(webidl2wit::webidl_to_wit_with_errors(ast, Default::default(), &mappings).is_err());
     }
 }
+
+fn typed_events(events: &[webidl2wit::EventMapping<'_>]) -> anyhow::Result<String> {
+    let input = fs::read_to_string("./tests/inputs/typed-events.idl")?;
+    let opts = ConversionOptions {
+        singleton_interface: Some("Context".into()),
+        ..Default::default()
+    };
+    let mut mappings = webidl2wit::Mappings::default();
+    mappings.events = events;
+    let wit =
+        webidl2wit::webidl_to_wit_with_mappings(weedle::parse(&input).unwrap(), opts, mappings)?;
+    Ok(wit.to_string())
+}
+
+#[test]
+fn explicit_event_payloads() {
+    use webidl2wit::EventMapping;
+    let wit = typed_events(&[
+        EventMapping {
+            resource: Some("speech-recognition"),
+            attribute: "onresult",
+            payload: "recognition-event",
+        },
+        EventMapping {
+            resource: Some("file-observer"),
+            attribute: "onchange",
+            payload: "change",
+        },
+        EventMapping {
+            resource: None,
+            attribute: "onstatechange",
+            payload: "state",
+        },
+    ])
+    .unwrap();
+    assert_wit_parses("typed-events");
+    assert_eq!(
+        fs::read_to_string("./tests/inputs/typed-events.wit").unwrap(),
+        wit
+    );
+    let unchanged = typed_events(&[]).unwrap();
+    assert!(unchanged.contains("onresult: func() -> stream;"));
+    assert!(!unchanged.contains("change-owned"));
+}
+
+#[test]
+fn reject_invalid_event_mappings() {
+    use webidl2wit::EventMapping;
+    let event = EventMapping {
+        resource: Some("speech-recognition"),
+        attribute: "onresult",
+        payload: "recognition-event",
+    };
+    for (mappings, reason) in [
+        (vec![event, event], "duplicate event"),
+        (
+            vec![EventMapping {
+                resource: None,
+                ..event
+            }],
+            "no matching EventHandler",
+        ),
+        (
+            vec![EventMapping {
+                attribute: "continuous",
+                ..event
+            }],
+            "expected EventHandler",
+        ),
+        (
+            vec![EventMapping {
+                payload: "file-system-handle",
+                ..event
+            }],
+            "expected an event record or enum",
+        ),
+        (
+            vec![EventMapping {
+                payload: "missing",
+                ..event
+            }],
+            "expected an event record or enum",
+        ),
+    ] {
+        let error = typed_events(&mappings).unwrap_err();
+        assert!(error.to_string().contains(reason), "{error}");
+    }
+}
+
+#[test]
+fn invalid_event_attribute_is_a_conversion_error() {
+    let input = fs::read_to_string("./tests/inputs/invalid-event.idl").unwrap();
+    let ast = weedle::parse(&input).unwrap();
+    let error = webidl2wit::webidl_to_wit(ast, Default::default()).unwrap_err();
+    assert!(error.to_string().contains("player.started"), "{error}");
+}
