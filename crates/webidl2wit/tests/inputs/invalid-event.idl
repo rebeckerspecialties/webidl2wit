@@ -1,0 +1,3 @@
+interface Player {
+  attribute EventHandler started;
+};

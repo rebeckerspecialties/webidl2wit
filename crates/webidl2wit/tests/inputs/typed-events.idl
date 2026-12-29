@@ -1,0 +1,21 @@
+interface SpeechRecognition {
+  attribute EventHandler onresult;
+  attribute EventHandler onend;
+  readonly attribute boolean continuous;
+};
+dictionary RecognitionEvent {
+  required DOMString transcript;
+  required boolean isFinal;
+};
+interface FileSystemHandle {};
+dictionary Change {
+  required FileSystemHandle handle;
+};
+interface FileObserver {
+  attribute EventHandler onchange;
+  undefined watch(Change entry);
+};
+enum State { "running", "closed" };
+interface Context {
+  attribute EventHandler onstatechange;
+};

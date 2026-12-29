@@ -163,9 +163,25 @@ pub fn webidl_to_wit(
 
 /// Convert WebIDL with explicit, host-selected error enums. See [crate::ErrorMapping].
 pub fn webidl_to_wit_with_errors(
-    mut webidl: WebIdlDefinitions,
+    webidl: WebIdlDefinitions,
     options: ConversionOptions,
     errors: &[crate::ErrorMapping<'_>],
+) -> anyhow::Result<wit_encoder::Package> {
+    webidl_to_wit_with_mappings(
+        webidl,
+        options,
+        crate::Mappings {
+            errors,
+            ..Default::default()
+        },
+    )
+}
+
+/// Convert WebIDL with explicit host policies, before inheritance and resource borrowing.
+pub fn webidl_to_wit_with_mappings(
+    mut webidl: WebIdlDefinitions,
+    options: ConversionOptions,
+    mappings: crate::Mappings<'_>,
 ) -> anyhow::Result<wit_encoder::Package> {
     let mut prepent = Vec::new();
     prepent.extend(options.phantom_interface.into_iter().map(|name| {
@@ -434,7 +450,8 @@ pub fn webidl_to_wit_with_errors(
         }
     }
 
-    crate::errors::apply(&mut state.interface, errors)?;
+    crate::errors::apply(&mut state.interface, mappings.errors)?;
+    crate::events::apply(&mut state.interface, mappings.events)?;
     state.handle_resource_inheritance()?;
     let records_missing_parent = state.handle_record_inheritance()?;
     state.fill_empty_records(&records_missing_parent);
@@ -634,9 +651,9 @@ impl State<'_> {
                     if matches!(&attr_type, wit_encoder::Type::Named(name) if name.raw_name() == "event-handler")
                     {
                         if !attr_name.raw_name().starts_with("on") {
-                            panic!("EventHandler without `on` prefix");
+                            bail!("EventHandler without `on` prefix: {interface_name}.{attr_name}");
                         }
-                        // TODO: how can we get the event type here
+                        // The declaration alone gives no payload type. See EventMapping.
                         attr_type = wit_encoder::Type::Stream(None);
                         setter_name = None;
                     }
