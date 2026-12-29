@@ -12,11 +12,13 @@ mod borrow_params;
 mod custom_resources;
 mod errors;
 mod events;
+mod snapshots;
 mod translations;
 mod types_;
 
 pub use errors::ErrorMapping;
 pub use events::EventMapping;
+pub use snapshots::SnapshotMapping;
 pub use translations::{
     webidl_to_wit, webidl_to_wit_with_errors, webidl_to_wit_with_mappings, ConversionOptions,
     HandleUnsupported, ResourceInheritance,
@@ -29,4 +31,5 @@ pub use wit_encoder::{Ident, PackageName};
 pub struct Mappings<'a> {
     pub errors: &'a [ErrorMapping<'a>],
     pub events: &'a [EventMapping<'a>],
+    pub snapshots: &'a [SnapshotMapping<'a>],
 }

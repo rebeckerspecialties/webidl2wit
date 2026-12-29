@@ -111,6 +111,7 @@ pub(super) struct State<'a> {
     pub waiting_includes: HashMap<String, Vec<Ident>>,
     // TODO: don't treat any as special. Have a set for defined types instead.
     pub any_found: bool,
+    snapshots: crate::snapshots::Snapshots,
     pub resource_inheritance: ResourceInheritance,
     // Using BTreeMap for to keep sorting. Otherwise, parent's `as-child` methods don't keep their order
     resource_inheritance_map: BTreeMap<Ident, Ident>,
@@ -239,6 +240,7 @@ pub fn webidl_to_wit_with_mappings(
         waiting_resource_methods: HashMap::new(),
         waiting_includes: HashMap::new(),
         any_found: false,
+        snapshots: crate::snapshots::Snapshots::new(mappings.snapshots)?,
         resource_inheritance: options.resource_inheritance,
         resource_inheritance_map: BTreeMap::new(),
         record_inheritance_map: BTreeMap::new(),
@@ -456,6 +458,7 @@ pub fn webidl_to_wit_with_mappings(
     let records_missing_parent = state.handle_record_inheritance()?;
     state.fill_empty_records(&records_missing_parent);
 
+    state.snapshots.apply(&mut state.interface)?;
     params_resources_borrow(&mut state.interface, &resource_names);
 
     for global_name in global_world_singletons {
@@ -639,6 +642,10 @@ impl State<'_> {
                 weedle::interface::InterfaceMember::Attribute(attr) => {
                     let attr_name = ident_name(attr.identifier.0);
                     let mut attr_type = self.wi2w_type(&attr.type_.type_, false)?;
+                    if !singleton_interface && attr.readonly.is_some() && attr.modifier.is_none() {
+                        self.snapshots
+                            .attribute(interface_name, &attr_name, &attr_type)?;
+                    }
                     let mut setter_name = attr
                         .readonly
                         .is_none()

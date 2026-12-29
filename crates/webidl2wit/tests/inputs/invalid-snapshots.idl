@@ -1,0 +1,18 @@
+interface Device {
+  readonly attribute DOMString label;
+  readonly attribute Device peer;
+  readonly attribute FrozenArray<double> axes;
+  attribute boolean enabled;
+  static readonly attribute boolean supported;
+  boolean poll();
+};
+interface Meter {
+  readonly attribute double value;
+  undefined snapshot();
+};
+interface Sensor {
+  readonly attribute double value;
+};
+dictionary SensorSnapshot {
+  required double last;
+};
